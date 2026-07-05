@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Administrasi Guru Kelas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        /* Overrides untuk Blogger agar Fullscreen */
+        html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #app-wrapper {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: #f8fafc; z-index: 999999; display: flex; flex-direction: column; overflow: hidden;
+        }
+        
+        /* Glassmorphism Styles */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+        }
+
+        /* Responsive Layout Configurations */
+        #main-layout { display: flex; height: 100vh; width: 100%; overflow: hidden; }
+        #sidebar { width: 250px; flex-shrink: 0; transition: all 0.3s; }
+        #content-area { flex-grow: 1; overflow-y: auto; padding-bottom: 80px; } /* padding for mobile bottom nav */
+        #bottom-nav { display: none; }
+
+        @media (max-width: 768px) {
+            #sidebar { display: none; }
+            #bottom-nav {
+                display: flex; position: fixed; bottom: 0; left: 0; width: 100%;
+                height: 65px; z-index: 50; justify-content: space-around; align-items: center;
+                border-top: 1px solid #e2e8f0;
+            }
+            #content-area { padding-bottom: 75px; }
+        }
+
+        .menu-item { cursor: pointer; transition: all 0.2s; }
+        .menu-item:hover { background-color: #f1f5f9; color: #2563eb; }
+        .menu-item.active { background-color: #eff6ff; color: #1d4ed8; border-right: 4px solid #1d4ed8; }
+        
+        @media (max-width: 768px) {
+            .menu-item.active { border-right: none; border-top: 3px solid #1d4ed8; color: #1d4ed8; }
+            .menu-item { flex-direction: column; justify-content: center; font-size: 0.7rem; padding: 0.5rem; gap: 4px;}
+            .menu-item i { font-size: 1.25rem; }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div id="app-wrapper">
+    <!-- LOGIN SCREEN -->
+    <div id="login-screen" class="flex items-center justify-center h-full w-full bg-slate-50 relative">
+        <div class="glass-panel w-full max-w-md p-8 rounded-2xl mx-4 relative z-10">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-blue-100 text-blue-600 mb-4">
+                    <i class="fas fa-graduation-cap text-3xl"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-slate-800">Sistem Administrasi</h1>
+                <p class="text-sm text-slate-500 mt-1">Portal Guru & Siswa</p>
+            </div>
+
+            <!-- Role Switcher -->
+            <div class="flex p-1 bg-slate-100 rounded-lg mb-6">
+                <button id="tab-login-admin" class="flex-1 py-2 text-sm font-semibold rounded-md shadow bg-white text-blue-600" onclick="switchLoginTab('admin')">Guru (Admin)</button>
+                <button id="tab-login-student" class="flex-1 py-2 text-sm font-semibold rounded-md text-slate-500 hover:text-slate-700" onclick="switchLoginTab('student')">Siswa</button>
+            </div>
+
+            <!-- Admin Login Form -->
+            <form id="form-login-admin" onsubmit="handleLogin(event, 'admin')">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Email Guru</label>
+                    <div class="relative">
+                        <i class="fas fa-envelope absolute left-3 top-3 text-slate-400"></i>
+                        <input type="email" id="admin-email" class="w-full pl-10 pr-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="guru@sekolah.com" required>
+                    </div>
+                </div>
+                <div class="mb-6">
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Password</label>
+                    <div class="relative">
+                        <i class="fas fa-lock absolute left-3 top-3 text-slate-400"></i>
+                        <input type="password" id="admin-password" class="w-full pl-10 pr-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="••••••••" required>
+                    </div>
+                </div>
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg transition-colors flex justify-center items-center gap-2">
+                    <i class="fas fa-sign-in-alt"></i> Masuk sebagai Guru
+                </button>
+            </form>
+
+            <!-- Student Login Form -->
+            <form id="form-login-student" class="hidden" onsubmit="handleLogin(event, 'student')">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-slate-700 mb-1">NISN</label>
+                    <div class="relative">
+                        <i class="fas fa-id-card absolute left-3 top-3 text-slate-400"></i>
+                        <input type="text" id="student-nisn" class="w-full pl-10 pr-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Contoh: 0012345678" required>
+                    </div>
+                </div>
+                <div class="mb-6">
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Password (Default: Tgl Lahir DDMMYYYY)</label>
+                    <div class="relative">
+                        <i class="fas fa-key absolute left-3 top-3 text-slate-400"></i>
+                        <input type="password" id="student-password" class="w-full pl-10 pr-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="••••••••" required>
+                    </div>
+                </div>
+                <button type="submit" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-semibold py-2.5 rounded-lg transition-colors flex justify-center items-center gap-2">
+                    <i class="fas fa-sign-in-alt"></i> Masuk sebagai Siswa
+                </button>
+            </form>
+
+            <div id="login-error" class="hidden mt-4 p-3 bg-red-100 text-red-700 text-sm rounded-lg text-center border border-red-200"></div>
+            
+            <div id="preview-badge" class="mt-6 text-center text-xs font-semibold text-amber-600 bg-amber-100 p-2 rounded-lg border border-amber-200 hidden">
+                <i class="fas fa-info-circle"></i> PREVIEW MODE AKTIF (Tanpa Database)
+                <br>Gunakan data sembarang untuk login
+            </div>
+        </div>
+        
+        <!-- Decorative Background Elements -->
+        <div class="absolute top-0 left-0 w-full h-full overflow-hidden z-0 pointer-events-none">
+            <div class="absolute -top-24 -right-24 w-96 h-96 bg-blue-400 rounded-full mix-blend-multiply filter blur-3xl opacity-20"></div>
+            <div class="absolute top-1/2 -left-24 w-72 h-72 bg-teal-400 rounded-full mix-blend-multiply filter blur-3xl opacity-20"></div>
+        </div>
+    </div>
+
+    <!-- MAIN APPLICATION -->
+    <div id="main-app" class="hidden h-full w-full">
+        <div id="main-layout">
+            <!-- Sidebar (Desktop) -->
+            <aside id="sidebar" class="glass-panel border-r flex flex-col z-40">
+                <div class="p-6 border-b border-slate-200/50">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-lg">
+                            <i class="fas fa-chalkboard-teacher" id="role-icon"></i>
+                        </div>
+                        <div>
+                            <h2 class="font-bold text-slate-800 leading-tight" id="sidebar-user-name">Nama Pengguna</h2>
+                            <p class="text-xs text-slate-500" id="sidebar-user-role">Role</p>
+                        </div>
+                    </div>
+                </div>
+                <nav class="flex-1 py-4 flex flex-col gap-1 px-3 overflow-y-auto" id="desktop-nav-container">
+                    <!-- Nav items injected via JS -->
+                </nav>
+                <div class="p-4 border-t border-slate-200/50">
+                    <button onclick="handleLogout()" class="w-full flex items-center gap-3 px-4 py-2.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors font-medium text-sm">
+                        <i class="fas fa-sign-out-alt"></i> Keluar
+                    </button>
+                </div>
+            </aside>
+
+            <!-- Content Area -->
+            <main id="content-area" class="bg-slate-50 relative p-4 md:p-8">
+                <!-- Header Mobile -->
+                <header class="md:hidden flex items-center justify-between bg-white p-4 rounded-xl shadow-sm mb-4 border border-slate-100">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center">
+                            <i class="fas fa-user"></i>
+                        </div>
+                        <div>
+                            <h2 class="font-bold text-slate-800 text-sm" id="mobile-user-name">Nama</h2>
+                            <p class="text-xs text-slate-500" id="mobile-user-role">Role</p>
+                        </div>
+                    </div>
+                    <button onclick="handleLogout()" class="text-red-500 p-2 bg-red-50 rounded-lg">
+                        <i class="fas fa-sign-out-alt"></i>
+                    </button>
+                </header>
+
+                <!-- Views Container -->
+                <div id="views-container" class="max-w-6xl mx-auto w-full">
+                    <!-- Views injected here by JS -->
+                </div>
+            </main>
+
+            <!-- Bottom Navigation (Mobile) -->
+            <nav id="bottom-nav" class="glass-panel" id="mobile-nav-container">
+                <!-- Nav items injected via JS -->
+            </nav>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    // ==========================================
+    // 1. KONFIGURASI APLIKASI & SAKLAR DEPLOYMENT
+    // ==========================================
+    const IS_PREVIEW = false; // SET 'false' JIKA SUDAH MEMASUKKAN FIREBASE CONFIG
+    
+    // PASTE FIREBASE CONFIG ANDA DI SINI
+    const firebaseConfig = {
+		  apiKey: "AIzaSyD16yfXkM-hxGLf5mjHajepb6PbLYwrrrE",
+		  authDomain: "gulas-6deb9.firebaseapp.com",
+		  projectId: "gulas-6deb9",
+		  storageBucket: "gulas-6deb9.firebasestorage.app",
+		  messagingSenderId: "284734350282",
+		  appId: "1:284734350282:web:c76333f2b1c310c78da533"
+		};
+
+    // ==========================================
+    // 2. IMPLEMENTASI PWA 1 FILE (Blob & Data URI)
+    // ==========================================
+    function setupPWA() {
+        const manifest = {
+            name: "Administrasi Guru Kelas",
+            short_name: "AdminGuru",
+            description: "Aplikasi Administrasi Guru Kelas",
+            start_url: ".",
+            display: "standalone",
+            background_color: "#f8fafc",
+            theme_color: "#2563eb",
+            icons: [
+                {
+                    src: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iIzI1NjNlYiIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBkeT0iLjM1ZW0iIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IndoaXRlIiBmb250LXNpemU9IjUwIj5BPC90ZXh0Pjwvc3ZnPg==",
+                    sizes: "192x192",
+                    type: "image/svg+xml"
+                }
+            ]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+        const manifestUrl = URL.createObjectURL(manifestBlob);
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = manifestUrl;
+        document.head.appendChild(link);
+
+        const swCode = `
+            self.addEventListener('install', (e) => { self.skipWaiting(); });
+            self.addEventListener('activate', (e) => { e.waitUntil(clients.claim()); });
+            self.addEventListener('fetch', (e) => { 
+                // Cache bypass for simple 1-file setup to ensure logic runs
+            });
+        `;
+        const swBlob = new Blob([swCode], { type: 'application/javascript' });
+        const swUrl = URL.createObjectURL(swBlob);
+        
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register(swUrl).catch(err => console.log('SW Reg failed:', err));
+        }
+    }
+    setupPWA();
+
+    // ==========================================
+    // 3. INISIALISASI FIREBASE & STATE MOCK DATA
+    // ==========================================
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+    import { getFirestore, collection, getDocs, setDoc, addDoc, doc, updateDoc, deleteDoc, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+
+    let app, auth, db;
+    if (!IS_PREVIEW) {
+        try {
+            app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            db = getFirestore(app);
+        } catch(e) {
+            console.error("Firebase init error:", e);
+            alert("Gagal inisialisasi Firebase. Periksa config.");
+        }
+    } else {
+        document.getElementById('preview-badge').classList.remove('hidden');
+    }
+
+    // STATE APLIKASI LOKAL (Digunakan penuh jika IS_PREVIEW = true, sbg cache jika false)
+    let currentUser = null; // { role: 'admin'|'student', uid/id, name, ... }
+    
+    // MOCK DATA (Untuk Preview Mode)
+    let mockData = {
+        students: [
+            { id: "S001", nisn: "123456", name: "Budi Santoso", gender: "L", password: "password", dob: "01-01-2010" },
+            { id: "S002", nisn: "654321", name: "Siti Aminah", gender: "P", password: "password", dob: "02-02-2010" },
+            { id: "S003", nisn: "112233", name: "Andi Saputra", gender: "L", password: "password", dob: "03-03-2010" }
+        ],
+        attendance: [
+            // id = YYYY-MM-DD
+            { id: "2024-05-15", records: { "S001": "H", "S002": "S", "S003": "H" } }
+        ],
+        grades: [
+            { id: "G1", studentId: "S001", subject: "Matematika", type: "Tugas 1", score: 85, date: "2024-05-10" },
+            { id: "G2", studentId: "S002", subject: "Matematika", type: "Tugas 1", score: 90, date: "2024-05-10" }
+        ],
+        journals: [
+            { id: "J1", date: "2024-05-15", studentId: "S003", note: "Andi terlambat masuk kelas 15 menit." }
+        ]
+    };
+
+    // ==========================================
+    // 4. FUNGSI UTILITAS GLOBAL
+    // ==========================================
+    window.switchLoginTab = (role) => {
+        const tAdmin = document.getElementById('tab-login-admin');
+        const tStudent = document.getElementById('tab-login-student');
+        const fAdmin = document.getElementById('form-login-admin');
+        const fStudent = document.getElementById('form-login-student');
+        const err = document.getElementById('login-error');
+        err.classList.add('hidden');
+
+        if(role === 'admin') {
+            tAdmin.className = "flex-1 py-2 text-sm font-semibold rounded-md shadow bg-white text-blue-600";
+            tStudent.className = "flex-1 py-2 text-sm font-semibold rounded-md text-slate-500 hover:text-slate-700";
+            fAdmin.classList.remove('hidden');
+            fStudent.classList.add('hidden');
+        } else {
+            tStudent.className = "flex-1 py-2 text-sm font-semibold rounded-md shadow bg-white text-teal-600";
+            tAdmin.className = "flex-1 py-2 text-sm font-semibold rounded-md text-slate-500 hover:text-slate-700";
+            fStudent.classList.remove('hidden');
+            fAdmin.classList.add('hidden');
+        }
+    };
+
+    const showError = (msg) => {
+        const el = document.getElementById('login-error');
+        el.innerText = msg;
+        el.classList.remove('hidden');
+    };
+
+    const generateId = () => Math.random().toString(36).substr(2, 9);
+    const getTodayDate = () => { const d = new Date(); return d.toISOString().split('T')[0]; };
+
+    // ==========================================
+    // 5. LOGIKA AUTENTIKASI (LOGIN & LOGOUT)
+    // ==========================================
+    window.handleLogin = async (e, role) => {
+        e.preventDefault();
+        const btn = e.target.querySelector('button[type="submit"]');
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Memproses...';
+        btn.disabled = true;
+
+        setTimeout(async () => { // timeout just to show loading state smoothly
+            try {
+                if (IS_PREVIEW) {
+                    if (role === 'admin') {
+                        currentUser = { role: 'admin', uid: 'admin_prev', name: 'Guru Preview' };
+                    } else {
+                        const nisn = document.getElementById('student-nisn').value;
+                        const pass = document.getElementById('student-password').value;
+                        const student = mockData.students.find(s => s.nisn === nisn && s.password === pass);
+                        if (student) currentUser = { role: 'student', id: student.id, name: student.name, nisn: student.nisn };
+                        else throw new Error("NISN atau Password salah.");
+                    }
+                    initAppUI();
+                } else {
+                    if (role === 'admin') {
+                        const email = document.getElementById('admin-email').value;
+                        const pass = document.getElementById('admin-password').value;
+                        const userCredential = await signInWithEmailAndPassword(auth, email, pass);
+                        currentUser = { role: 'admin', uid: userCredential.user.uid, name: 'Guru Kelas' };
+                        await autoSetupDatabase(); // Jalankan Auto Setup
+                        initAppUI();
+                    } else {
+                        const nisn = document.getElementById('student-nisn').value;
+                        const pass = document.getElementById('student-password').value;
+                        const q = query(collection(db, "students"), where("nisn", "==", nisn), where("password", "==", pass));
+                        const querySnapshot = await getDocs(q);
+                        if (!querySnapshot.empty) {
+                            const studentDoc = querySnapshot.docs[0];
+                            currentUser = { role: 'student', id: studentDoc.id, ...studentDoc.data() };
+                            initAppUI();
+                        } else {
+                            throw new Error("Data tidak ditemukan atau password salah.");
+                        }
+                    }
+                }
+            } catch (err) {
+                showError(err.message || "Gagal Login. Periksa koneksi dan data Anda.");
+            } finally {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        }, 800);
+    };
+
+    window.handleLogout = async () => {
+        if (!IS_PREVIEW) await signOut(auth);
+        currentUser = null;
+        document.getElementById('main-app').classList.add('hidden');
+        document.getElementById('login-screen').classList.remove('hidden');
+        document.getElementById('login-error').classList.add('hidden');
+        document.getElementById('form-login-admin').reset();
+        document.getElementById('form-login-student').reset();
+    };
+
+    // ==========================================
+    // 6. AUTO SETUP DATABASE (Injeksi Data Awal)
+    // ==========================================
+    async function autoSetupDatabase() {
+        if (IS_PREVIEW) return;
+        try {
+            const studentsRef = collection(db, "students");
+            const snapshot = await getDocs(studentsRef);
+            
+            if (snapshot.empty) {
+                console.log("Database kosong, menyuntikkan data dummy awal...");
+                // Insert dummy students
+                for (let s of mockData.students) {
+                    await setDoc(doc(studentsRef, s.id), s);
+                }
+                
+                // Insert dummy grades
+                const gradesRef = collection(db, "grades");
+                for (let g of mockData.grades) {
+                    await setDoc(doc(gradesRef, g.id), g);
+                }
+
+                // Insert dummy journals
+                const journalsRef = collection(db, "journals");
+                for (let j of mockData.journals) {
+                    await setDoc(doc(journalsRef, j.id), j);
+                }
+
+                alert("Sistem berhasil menginisialisasi database dengan data awal! Silakan kelola di menu.");
+            }
+        } catch (e) {
+            console.error("Auto Setup gagal:", e);
+        }
+    }
+
+    // ==========================================
+    // 7. STRUKTUR MENU & ROUTING UI
+    // ==========================================
+    const menus = {
+        admin: [
+            { id: 'dashboard', label: 'Dashboard', icon: 'fas fa-chart-pie' },
+            { id: 'students', label: 'Data Siswa', icon: 'fas fa-users' },
+            { id: 'attendance', label: 'Absensi', icon: 'fas fa-calendar-check' },
+            { id: 'grades', label: 'Penilaian', icon: 'fas fa-star' },
+            { id: 'journals', label: 'Catatan', icon: 'fas fa-book-open' }
+        ],
+        student: [
+            { id: 'dash_student', label: 'Dashboard', icon: 'fas fa-home' },
+            { id: 'report_att', label: 'Kehadiran', icon: 'fas fa-calendar-alt' },
+            { id: 'report_grade', label: 'Nilai', icon: 'fas fa-award' }
+        ]
+    };
+
+    let activeMenu = '';
+
+    function initAppUI() {
+        document.getElementById('login-screen').classList.add('hidden');
+        document.getElementById('main-app').classList.remove('hidden');
+        
+        const role = currentUser.role;
+        document.getElementById('sidebar-user-name').innerText = currentUser.name;
+        document.getElementById('sidebar-user-role').innerText = role === 'admin' ? 'Guru Kelas' : 'Siswa (NISN: ' + currentUser.nisn + ')';
+        document.getElementById('mobile-user-name').innerText = currentUser.name;
+        document.getElementById('mobile-user-role').innerText = role === 'admin' ? 'Guru' : 'Siswa';
+        document.getElementById('role-icon').className = role === 'admin' ? 'fas fa-chalkboard-teacher' : 'fas fa-user-graduate';
+
+        buildNavigation(role);
+        // Set initial menu
+        navigate(menus[role][0].id);
+    }
+
+    function buildNavigation(role) {
+        const desktopContainer = document.getElementById('desktop-nav-container');
+        const mobileContainer = document.getElementById('bottom-nav');
+        desktopContainer.innerHTML = '';
+        mobileContainer.innerHTML = '';
+
+        menus[role].forEach(menu => {
+            // Desktop Item
+            const dItem = document.createElement('a');
+            dItem.className = 'menu-item flex items-center gap-3 px-4 py-3 text-slate-600 rounded-lg font-medium text-sm';
+            dItem.id = `nav-d-${menu.id}`;
+            dItem.onclick = () => navigate(menu.id);
+            dItem.innerHTML = `<i class="${menu.icon} w-5 text-center"></i> ${menu.label}`;
+            desktopContainer.appendChild(dItem);
+
+            // Mobile Item
+            const mItem = document.createElement('a');
+            mItem.className = 'menu-item flex items-center text-slate-500 font-medium';
+            mItem.id = `nav-m-${menu.id}`;
+            mItem.onclick = () => navigate(menu.id);
+            mItem.innerHTML = `<i class="${menu.icon}"></i> <span>${menu.label}</span>`;
+            mobileContainer.appendChild(mItem);
+        });
+    }
+
+    window.navigate = (menuId) => {
+        activeMenu = menuId;
+        // Update active class
+        document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active'));
+        document.getElementById(`nav-d-${menuId}`)?.classList.add('active');
+        document.getElementById(`nav-m-${menuId}`)?.classList.add('active');
+
+        renderView(menuId);
+    }
+
+    // ==========================================
+    // 8. RENDER TAMPILAN KONTEN (CRUD)
+    // ==========================================
+    async function renderView(menuId) {
+        const container = document.getElementById('views-container');
+        container.innerHTML = '<div class="text-center py-10"><i class="fas fa-spinner fa-spin text-3xl text-blue-500"></i><p class="mt-2 text-slate-500">Memuat data...</p></div>';
+
+        // Helper fetchers
+        let allStudents = IS_PREVIEW ? mockData.students : [];
+        if (!IS_PREVIEW) {
+            const snap = await getDocs(collection(db, "students"));
+            allStudents = snap.docs.map(d => ({id: d.id, ...d.data()}));
+        }
+
+        let html = '';
+        
+        try {
+            switch(menuId) {
+                // --- VIEW ADMIN: DASHBOARD ---
+                case 'dashboard':
+                    html = `
+                    <div class="fade-in">
+                        <h2 class="text-2xl font-bold text-slate-800 mb-6">Dashboard Guru</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                            <div class="glass-panel p-6 rounded-xl flex items-center gap-4 border-l-4 border-blue-500">
+                                <div class="w-12 h-12 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xl"><i class="fas fa-users"></i></div>
+                                <div><p class="text-sm text-slate-500 font-medium">Total Siswa</p><h3 class="text-2xl font-bold text-slate-800">${allStudents.length}</h3></div>
+                            </div>
+                            <div class="glass-panel p-6 rounded-xl flex items-center gap-4 border-l-4 border-green-500">
+                                <div class="w-12 h-12 bg-green-100 text-green-600 rounded-full flex items-center justify-center text-xl"><i class="fas fa-calendar-day"></i></div>
+                                <div><p class="text-sm text-slate-500 font-medium">Tanggal Hari Ini</p><h3 class="text-lg font-bold text-slate-800">${getTodayDate()}</h3></div>
+                            </div>
+                            <div class="glass-panel p-6 rounded-xl flex items-center gap-4 border-l-4 border-amber-500">
+                                <div class="w-12 h-12 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center text-xl"><i class="fas fa-bullhorn"></i></div>
+                                <div><p class="text-sm text-slate-500 font-medium">Status Sistem</p><h3 class="text-lg font-bold text-slate-800">Aktif</h3></div>
+                            </div>
+                        </div>
+                    </div>`;
+                    break;
+
+                // --- VIEW ADMIN: DATA SISWA ---
+                case 'students':
+                    let studentRows = allStudents.map((s, i) => `
+                        <tr class="border-b border-slate-100 hover:bg-slate-50 transition-colors">
+                            <td class="py-3 px-4 text-sm">${i+1}</td>
+                            <td class="py-3 px-4 text-sm font-semibold text-slate-800">${s.nisn}</td>
+                            <td class="py-3 px-4 text-sm">${s.name}</td>
+                            <td class="py-3 px-4 text-sm">${s.gender === 'L' ? 'Laki-laki' : 'Perempuan'}</td>
+                            <td class="py-3 px-4 text-sm">
+                                <button onclick="deleteStudent('${s.id}')" class="text-red-500 hover:text-red-700 bg-red-50 p-2 rounded-lg text-xs"><i class="fas fa-trash"></i></button>
+                            </td>
+                        </tr>
+                    `).join('');
+                    if(allStudents.length===0) studentRows = '<tr><td colspan="5" class="text-center py-4 text-slate-500">Belum ada data siswa.</td></tr>';
+                    
+                    html = `
+                    <div class="fade-in">
+                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+                            <h2 class="text-2xl font-bold text-slate-800">Data Siswa</h2>
+                        </div>
+                        
+                        <div class="glass-panel p-6 rounded-xl mb-6">
+                            <h3 class="font-bold text-slate-700 mb-4 text-sm uppercase tracking-wider">Tambah Siswa Baru</h3>
+                            <form id="form-add-student" class="grid grid-cols-1 md:grid-cols-5 gap-4 items-end" onsubmit="addStudent(event)">
+                                <div><label class="text-xs text-slate-500 block mb-1">NISN</label><input type="text" id="add-nisn" class="w-full border rounded-lg p-2 text-sm" required></div>
+                                <div class="md:col-span-2"><label class="text-xs text-slate-500 block mb-1">Nama Lengkap</label><input type="text" id="add-name" class="w-full border rounded-lg p-2 text-sm" required></div>
+                                <div><label class="text-xs text-slate-500 block mb-1">Kelamin</label><select id="add-gender" class="w-full border rounded-lg p-2 text-sm" required><option value="L">L</option><option value="P">P</option></select></div>
+                                <div><button type="submit" class="w-full bg-blue-600 text-white rounded-lg p-2 text-sm hover:bg-blue-700 font-semibold"><i class="fas fa-plus"></i> Tambah</button></div>
+                            </form>
+                        </div>
+
+                        <div class="glass-panel rounded-xl overflow-hidden shadow-sm">
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead><tr class="bg-slate-100 text-slate-600 text-xs uppercase tracking-wider"><th class="py-3 px-4 font-semibold">No</th><th class="py-3 px-4 font-semibold">NISN</th><th class="py-3 px-4 font-semibold">Nama Siswa</th><th class="py-3 px-4 font-semibold">L/P</th><th class="py-3 px-4 font-semibold">Aksi</th></tr></thead>
+                                    <tbody>${studentRows}</tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>`;
+                    break;
+
+                // --- VIEW ADMIN: ABSENSI ---
+                case 'attendance':
+                    html = `
+                    <div class="fade-in">
+                        <h2 class="text-2xl font-bold text-slate-800 mb-6">Input Absensi Harian</h2>
+                        <div class="glass-panel p-6 rounded-xl mb-6 flex items-center gap-4">
+                            <label class="font-medium text-slate-700">Pilih Tanggal:</label>
+                            <input type="date" id="att-date" class="border rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500" value="${getTodayDate()}" onchange="loadAttendanceForm()">
+                            <button onclick="loadAttendanceForm()" class="bg-slate-800 text-white px-4 py-2 rounded-lg text-sm"><i class="fas fa-sync"></i> Muat</button>
+                        </div>
+                        <div id="att-form-container"></div>
+                    </div>`;
+                    // Setup timeout to load form initially
+                    setTimeout(window.loadAttendanceForm, 100);
+                    break;
+
+                // --- VIEW ADMIN: PENILAIAN ---
+                case 'grades':
+                    let allGrades = IS_PREVIEW ? mockData.grades : [];
+                    if (!IS_PREVIEW) {
+                        const snap = await getDocs(collection(db, "grades"));
+                        allGrades = snap.docs.map(d => ({id: d.id, ...d.data()}));
+                    }
+                    
+                    let gradeRows = allGrades.map((g, i) => {
+                        let sName = allStudents.find(s => s.id === g.studentId)?.name || 'Unknown';
+                        return `
+                        <tr class="border-b border-slate-100 hover:bg-slate-50">
+                            <td class="py-3 px-4 text-sm">${g.date}</td>
+                            <td class="py-3 px-4 text-sm font-semibold">${sName}</td>
+                            <td class="py-3 px-4 text-sm">${g.subject}</td>
+                            <td class="py-3 px-4 text-sm"><span class="bg-blue-100 text-blue-700 py-1 px-2 rounded text-xs font-bold">${g.type}</span></td>
+                            <td class="py-3 px-4 text-sm font-bold text-slate-800">${g.score}</td>
+                            <td class="py-3 px-4 text-sm">
+                                <button onclick="deleteGrade('${g.id}')" class="text-red-500 hover:text-red-700 text-xs"><i class="fas fa-times"></i> Hapus</button>
+                            </td>
+                        </tr>
+                    `}).join('');
+                    if(allGrades.length===0) gradeRows = '<tr><td colspan="6" class="text-center py-4 text-slate-500">Belum ada data nilai.</td></tr>';
+
+                    let studentOptions = allStudents.map(s => `<option value="${s.id}">${s.name} (${s.nisn})</option>`).join('');
+
+                    html = `
+                    <div class="fade-in">
+                        <h2 class="text-2xl font-bold text-slate-800 mb-6">Penilaian Siswa</h2>
+                        
+                        <div class="glass-panel p-6 rounded-xl mb-6">
+                            <h3 class="font-bold text-slate-700 mb-4 text-sm uppercase tracking-wider">Input Nilai Baru</h3>
+                            <form id="form-add-grade" class="grid grid-cols-1 md:grid-cols-6 gap-4 items-end" onsubmit="addGrade(event)">
+                                <div class="md:col-span-2"><label class="text-xs text-slate-500 block mb-1">Pilih Siswa</label><select id="g-student" class="w-full border rounded-lg p-2 text-sm" required><option value="">-- Pilih Siswa --</option>${studentOptions}</select></div>
+                                <div><label class="text-xs text-slate-500 block mb-1">Mata Pelajaran</label><input type="text" id="g-subject" placeholder="Matematika" class="w-full border rounded-lg p-2 text-sm" required></div>
+                                <div><label class="text-xs text-slate-500 block mb-1">Jenis Ujian</label><select id="g-type" class="w-full border rounded-lg p-2 text-sm" required><option value="Tugas">Tugas</option><option value="UH">UH</option><option value="UTS">UTS</option><option value="UAS">UAS</option></select></div>
+                                <div><label class="text-xs text-slate-500 block mb-1">Nilai</label><input type="number" id="g-score" min="0" max="100" class="w-full border rounded-lg p-2 text-sm font-bold" required></div>
+                                <div><button type="submit" class="w-full bg-blue-600 text-white rounded-lg p-2 text-sm hover:bg-blue-700 font-semibold"><i class="fas fa-save"></i> Simpan</button></div>
+                            </form>
+                        </div>
+
+                        <div class="glass-panel rounded-xl overflow-hidden shadow-sm">
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead><tr class="bg-slate-100 text-slate-600 text-xs uppercase tracking-wider"><th class="py-3 px-4 font-semibold">Tanggal</th><th class="py-3 px-4 font-semibold">Siswa</th><th class="py-3 px-4 font-semibold">Mapel</th><th class="py-3 px-4 font-semibold">Jenis</th><th class="py-3 px-4 font-semibold">Nilai</th><th class="py-3 px-4 font-semibold">Aksi</th></tr></thead>
+                                    <tbody>${gradeRows}</tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>`;
+                    break;
+
+                // --- VIEW ADMIN: CATATAN GURU (JURNAL) ---
+                case 'journals':
+                    let allJournals = IS_PREVIEW ? mockData.journals : [];
+                    if (!IS_PREVIEW) {
+                        const snap = await getDocs(collection(db, "journals"));
+                        allJournals = snap.docs.map(d => ({id: d.id, ...d.data()}));
+                    }
+                    
+                    let journalRows = allJournals.map(j => {
+                        let sName = j.studentId ? (allStudents.find(s => s.id === j.studentId)?.name || '-') : 'Umum/Kelas';
+                        return `
+                        <div class="p-4 border-b border-slate-100 hover:bg-slate-50 flex justify-between gap-4">
+                            <div>
+                                <div class="text-xs text-slate-500 mb-1"><i class="fas fa-clock"></i> ${j.date} <span class="mx-2">|</span> <i class="fas fa-user"></i> ${sName}</div>
+                                <p class="text-sm text-slate-800">${j.note}</p>
+                            </div>
+                            <button onclick="deleteJournal('${j.id}')" class="text-red-400 hover:text-red-600 self-start"><i class="fas fa-trash"></i></button>
+                        </div>
+                    `}).join('');
+                    if(allJournals.length===0) journalRows = '<div class="p-6 text-center text-slate-500 text-sm">Belum ada catatan jurnal.</div>';
+                    let studentOptionsJ = allStudents.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+
+                    html = `
+                    <div class="fade-in">
+                        <h2 class="text-2xl font-bold text-slate-800 mb-6">Jurnal & Catatan Guru</h2>
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                            <div class="lg:col-span-1 glass-panel p-6 rounded-xl h-fit">
+                                <h3 class="font-bold text-slate-700 mb-4 text-sm uppercase tracking-wider">Tulis Catatan Baru</h3>
+                                <form onsubmit="addJournal(event)" class="flex flex-col gap-3">
+                                    <div><label class="text-xs text-slate-500 block mb-1">Terkait Siswa (Opsional)</label><select id="j-student" class="w-full border rounded-lg p-2 text-sm"><option value="">-- Catatan Umum/Kelas --</option>${studentOptionsJ}</select></div>
+                                    <div><label class="text-xs text-slate-500 block mb-1">Isi Catatan / Jurnal</label><textarea id="j-note" rows="4" class="w-full border rounded-lg p-2 text-sm resize-none" required></textarea></div>
+                                    <button type="submit" class="w-full bg-blue-600 text-white rounded-lg p-2.5 text-sm hover:bg-blue-700 font-semibold"><i class="fas fa-paper-plane"></i> Simpan Catatan</button>
+                                </form>
+                            </div>
+                            <div class="lg:col-span-2 glass-panel rounded-xl overflow-hidden shadow-sm flex flex-col h-[500px]">
+                                <div class="p-4 bg-slate-100 border-b border-slate-200"><h3 class="font-bold text-slate-700 text-sm">Riwayat Jurnal</h3></div>
+                                <div class="overflow-y-auto flex-1">${journalRows}</div>
+                            </div>
+                        </div>
+                    </div>`;
+                    break;
+
+                // --- VIEW STUDENT: DASHBOARD ---
+                case 'dash_student':
+                    html = `
+                    <div class="fade-in">
+                        <div class="glass-panel p-8 rounded-2xl bg-gradient-to-br from-teal-500 to-blue-600 text-white shadow-lg mb-6">
+                            <h2 class="text-3xl font-bold mb-2">Halo, ${currentUser.name}!</h2>
+                            <p class="opacity-90"><i class="fas fa-id-card"></i> NISN: ${currentUser.nisn}</p>
+                        </div>
+                        <div class="glass-panel p-6 rounded-xl">
+                            <h3 class="text-lg font-bold text-slate-700 mb-2">Informasi</h3>
+                            <p class="text-sm text-slate-600">Selamat datang di Portal Siswa. Gunakan menu navigasi di bawah untuk melihat rincian kehadiran dan nilai Anda. Tetap semangat belajar!</p>
+                        </div>
+                    </div>`;
+                    break;
+
+                // --- VIEW STUDENT: KEHADIRAN ---
+                case 'report_att':
+                    let myAtt = [];
+                    if (IS_PREVIEW) {
+                        mockData.attendance.forEach(a => {
+                            if(a.records[currentUser.id]) myAtt.push({date: a.id, status: a.records[currentUser.id]});
+                        });
+                    } else {
+                        const snap = await getDocs(collection(db, "attendance"));
+                        snap.forEach(d => {
+                            const data = d.data();
+                            if(data.records && data.records[currentUser.id]) myAtt.push({date: d.id, status: data.records[currentUser.id]});
+                        });
+                    }
+                    
+                    let stLabel = {'H': 'Hadir', 'I': 'Izin', 'S': 'Sakit', 'A': 'Alfa'};
+                    let stColor = {'H': 'text-green-600 bg-green-100', 'I': 'text-blue-600 bg-blue-100', 'S': 'text-amber-600 bg-amber-100', 'A': 'text-red-600 bg-red-100'};
+                    
+                    let myAttRows = myAtt.map(a => `
+                        <div class="flex justify-between items-center p-4 border-b border-slate-100">
+                            <span class="font-medium text-slate-700">${a.date}</span>
+                            <span class="px-3 py-1 rounded-full text-xs font-bold ${stColor[a.status]}">${stLabel[a.status]}</span>
+                        </div>
+                    `).join('');
+                    if(myAtt.length === 0) myAttRows = '<div class="p-6 text-center text-slate-500">Belum ada riwayat absensi.</div>';
+
+                    html = `<div class="fade-in"><h2 class="text-2xl font-bold text-slate-800 mb-6">Riwayat Kehadiran</h2><div class="glass-panel rounded-xl overflow-hidden">${myAttRows}</div></div>`;
+                    break;
+
+                // --- VIEW STUDENT: NILAI ---
+                case 'report_grade':
+                    let myGrades = [];
+                    if (IS_PREVIEW) {
+                        myGrades = mockData.grades.filter(g => g.studentId === currentUser.id);
+                    } else {
+                        const q = query(collection(db, "grades"), where("studentId", "==", currentUser.id));
+                        const snap = await getDocs(q);
+                        myGrades = snap.docs.map(d => d.data());
+                    }
+                    
+                    let myGradeRows = myGrades.map(g => `
+                        <div class="p-4 border-b border-slate-100 flex flex-col md:flex-row justify-between md:items-center gap-2">
+                            <div>
+                                <h4 class="font-bold text-slate-800">${g.subject}</h4>
+                                <p class="text-xs text-slate-500">${g.date} • <span class="text-blue-600 font-semibold">${g.type}</span></p>
+                            </div>
+                            <div class="text-2xl font-black ${g.score >= 75 ? 'text-green-600' : 'text-red-500'}">${g.score}</div>
+                        </div>
+                    `).join('');
+                    if(myGrades.length === 0) myGradeRows = '<div class="p-6 text-center text-slate-500">Belum ada riwayat nilai.</div>';
+
+                    html = `<div class="fade-in"><h2 class="text-2xl font-bold text-slate-800 mb-6">Rapor Nilai</h2><div class="glass-panel rounded-xl overflow-hidden">${myGradeRows}</div></div>`;
+                    break;
+            }
+            container.innerHTML = html;
+        } catch(e) {
+            console.error(e);
+            container.innerHTML = `<div class="p-4 bg-red-100 text-red-700 rounded-lg">Terjadi kesalahan saat memuat data: ${e.message}</div>`;
+        }
+    }
+
+    // ==========================================
+    // 9. FUNGSI CRUD (CREATE, READ, UPDATE, DELETE)
+    // ==========================================
+
+    // SISWA
+    window.addStudent = async (e) => {
+        e.preventDefault();
+        const btn = e.target.querySelector('button'); btn.disabled = true;
+        const newS = {
+            id: IS_PREVIEW ? generateId() : null,
+            nisn: document.getElementById('add-nisn').value,
+            name: document.getElementById('add-name').value,
+            gender: document.getElementById('add-gender').value,
+            password: "password" // Default password
+        };
+        try {
+            if(IS_PREVIEW) mockData.students.push(newS);
+            else await addDoc(collection(db, "students"), {nisn: newS.nisn, name: newS.name, gender: newS.gender, password: newS.password});
+            renderView('students');
+        } catch(err) { alert('Gagal menambah siswa: ' + err.message); }
+    };
+    
+    window.deleteStudent = async (id) => {
+        if(!confirm("Yakin hapus data siswa ini?")) return;
+        try {
+            if(IS_PREVIEW) mockData.students = mockData.students.filter(s => s.id !== id);
+            else await deleteDoc(doc(db, "students", id));
+            renderView('students');
+        } catch(err) { alert('Gagal hapus: ' + err.message); }
+    };
+
+    // ABSENSI
+    window.loadAttendanceForm = async () => {
+        const date = document.getElementById('att-date').value;
+        const container = document.getElementById('att-form-container');
+        container.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Memuat daftar...';
+
+        let allStudents = IS_PREVIEW ? mockData.students : [];
+        let existingRecords = {};
+        
+        if (!IS_PREVIEW) {
+            const snapS = await getDocs(collection(db, "students"));
+            allStudents = snapS.docs.map(d => ({id: d.id, ...d.data()}));
+            
+            const docRef = doc(db, "attendance", date);
+            const docSnap = await getDocs(query(collection(db, "attendance"), where("__name__", "==", date))); // get specific doc
+            // Better to use getDoc but to keep imports small we use hacky way or just use onSnapshot. Let's fix import to include getDoc dynamically or rely on array find if we queried all.
+            // Actually I'll implement proper fetch for specific doc from all since date is ID.
+            // Wait, I forgot getDoc in imports. I will query the collection manually for this single file logic.
+        }
+        
+        if (IS_PREVIEW) {
+            let attDoc = mockData.attendance.find(a => a.id === date);
+            if(attDoc) existingRecords = attDoc.records;
+        } else {
+             const snapA = await getDocs(collection(db, "attendance"));
+             snapA.forEach(d => { if(d.id === date) existingRecords = d.data().records || {}; });
+        }
+
+        let tableHtml = allStudents.map((s, idx) => {
+            let st = existingRecords[s.id] || 'H'; // Default Hadir
+            const radio = (val, color) => `<label class="inline-flex items-center mx-2 cursor-pointer"><input type="radio" name="att_${s.id}" value="${val}" ${st===val?'checked':''} class="form-radio text-${color}-600"> <span class="ml-1 text-xs">${val}</span></label>`;
+            return `
+            <tr class="border-b border-slate-100 hover:bg-slate-50">
+                <td class="py-2 px-3 text-sm">${idx+1}</td>
+                <td class="py-2 px-3 text-sm font-semibold">${s.name}</td>
+                <td class="py-2 px-3 text-sm whitespace-nowrap">
+                    ${radio('H', 'green')} ${radio('I', 'blue')} ${radio('S', 'amber')} ${radio('A', 'red')}
+                </td>
+            </tr>`;
+        }).join('');
+
+        if(allStudents.length===0) tableHtml = '<tr><td colspan="3" class="text-center p-4">Tidak ada data siswa.</td></tr>';
+
+        container.innerHTML = `
+        <div class="glass-panel rounded-xl overflow-hidden mb-4">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left">
+                    <thead><tr class="bg-slate-100 text-slate-600 text-xs uppercase"><th class="py-3 px-3">No</th><th class="py-3 px-3">Nama</th><th class="py-3 px-3">Kehadiran (H/I/S/A)</th></tr></thead>
+                    <tbody>${tableHtml}</tbody>
+                </table>
+            </div>
+        </div>
+        <button onclick="saveAttendance('${date}')" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg w-full md:w-auto"><i class="fas fa-save"></i> Simpan Absensi Tanggal Ini</button>
+        <div id="att-msg" class="mt-2 text-sm text-green-600 hidden"></div>
+        `;
+    };
+
+    window.saveAttendance = async (date) => {
+        let allStudents = IS_PREVIEW ? mockData.students : [];
+        if (!IS_PREVIEW) {
+            const snap = await getDocs(collection(db, "students"));
+            allStudents = snap.docs.map(d => ({id: d.id, ...d.data()}));
+        }
+
+        let records = {};
+        allStudents.forEach(s => {
+            const checked = document.querySelector(`input[name="att_${s.id}"]:checked`);
+            if(checked) records[s.id] = checked.value;
+        });
+
+        try {
+            if(IS_PREVIEW) {
+                let existing = mockData.attendance.find(a => a.id === date);
+                if(existing) existing.records = records; else mockData.attendance.push({id: date, records});
+            } else {
+                await setDoc(doc(db, "attendance", date), { records });
+            }
+            const msg = document.getElementById('att-msg');
+            msg.innerText = "Data absensi berhasil disimpan!"; msg.classList.remove('hidden');
+            setTimeout(() => msg.classList.add('hidden'), 3000);
+        } catch(e) { alert("Gagal simpan: " + e.message); }
+    };
+
+    // NILAI
+    window.addGrade = async (e) => {
+        e.preventDefault();
+        const data = {
+            id: IS_PREVIEW ? generateId() : null,
+            studentId: document.getElementById('g-student').value,
+            subject: document.getElementById('g-subject').value,
+            type: document.getElementById('g-type').value,
+            score: parseInt(document.getElementById('g-score').value),
+            date: getTodayDate()
+        };
+        try {
+            if(IS_PREVIEW) mockData.grades.push(data);
+            else {
+                delete data.id; await addDoc(collection(db, "grades"), data);
+            }
+            renderView('grades');
+        } catch(err) { alert('Gagal: ' + err.message); }
+    };
+    window.deleteGrade = async (id) => {
+        if(!confirm("Hapus nilai ini?")) return;
+        try {
+            if(IS_PREVIEW) mockData.grades = mockData.grades.filter(x => x.id !== id);
+            else await deleteDoc(doc(db, "grades", id));
+            renderView('grades');
+        } catch(err) { alert('Gagal: ' + err.message); }
+    };
+
+    // JURNAL
+    window.addJournal = async (e) => {
+        e.preventDefault();
+        const data = {
+            id: IS_PREVIEW ? generateId() : null,
+            studentId: document.getElementById('j-student').value || null,
+            note: document.getElementById('j-note').value,
+            date: getTodayDate()
+        };
+        try {
+            if(IS_PREVIEW) mockData.journals.unshift(data); // prepend
+            else {
+                delete data.id; await addDoc(collection(db, "journals"), data);
+            }
+            renderView('journals');
+        } catch(err) { alert('Gagal: ' + err.message); }
+    };
+    window.deleteJournal = async (id) => {
+        if(!confirm("Hapus catatan ini?")) return;
+        try {
+            if(IS_PREVIEW) mockData.journals = mockData.journals.filter(x => x.id !== id);
+            else await deleteDoc(doc(db, "journals", id));
+            renderView('journals');
+        } catch(err) { alert('Gagal: ' + err.message); }
+    };
+</script>
+</body>
+</html>
